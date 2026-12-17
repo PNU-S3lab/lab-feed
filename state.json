@@ -16,7 +16,9 @@
   "ase-2027",
   "icse-2028",
   "atc-2027",
-  "ccs-2027"
+  "ccs-2027",
+  "esorics-2027",
+  "crypto-2027"
  ],
  "reminded": [
   "pam-2027-202611062359",
@@ -77,7 +79,9 @@
   "/bbs/cse/2058/1475411/artclView.do",
   "/bbs/cse/2058/1490559/artclView.do",
   "/bbs/cse/2058/1490681/artclView.do",
-  "/bbs/cse/2058/1490682/artclView.do"
+  "/bbs/cse/2058/1490682/artclView.do",
+  "/bbs/cse/2058/1490759/artclView.do",
+  "/bbs/cse/2058/1490847/artclView.do"
  ],
  "canvas_id": "F0CDWA7LZK7",
  "opened": {
@@ -97,6 +101,8 @@
   "ase-2027": "2026-11-18",
   "icse-2028": "2026-11-18",
   "atc-2027": "2026-11-26",
-  "ccs-2027": "2026-12-01"
+  "ccs-2027": "2026-12-01",
+  "esorics-2027": "2026-12-04",
+  "crypto-2027": "2026-12-16"
  }
 }
