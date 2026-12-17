@@ -13,6 +13,8 @@ import os
 import re
 import subprocess
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
@@ -48,8 +50,35 @@ def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "s3lab-feed"})
     if "api.github.com" in url and os.environ.get("GITHUB_TOKEN"):
         req.add_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read().decode("utf-8")
+    for wait in (5, 20, None):  # 출처 서버의 일시 오류(5xx, 연결 실패)는 두 번까지 다시 시도한다
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read().decode("utf-8")
+        except (urllib.error.URLError, TimeoutError) as e:
+            if wait is None or (isinstance(e, urllib.error.HTTPError) and e.code < 500):
+                raise
+            print(f"{url} 다시 시도: {e}")
+            time.sleep(wait)
+
+
+def load_entries(text, src=""):
+    """목록형 YAML을 읽는다. 사람이 손으로 고치는 파일이라 탭 문자는 공백으로 바꾸고,
+    그래도 깨져 있으면 깨진 항목만 건너뛴다"""
+    text = text.replace("\t", " ")
+    try:
+        return yaml.safe_load(text) or []
+    except yaml.YAMLError:
+        pass
+    entries = []
+    for block in re.split(r"(?m)^(?=- )", text):
+        try:
+            part = yaml.safe_load(block)
+        except yaml.YAMLError as e:
+            if src:
+                print(f"::warning::{src} 항목을 건너뜀: {block.splitlines()[0]} ({e.__class__.__name__})")
+            continue
+        entries += part if isinstance(part, list) else []
+    return entries
 
 
 def norm(name):
@@ -141,7 +170,7 @@ def abstract_deadlines(comment, papers):
 
 def sec_confs():
     core_of = {"ASTAR": "A*", "CORE-A": "A", "CORE-B": "B", "CORE-C": "C"}
-    for e in yaml.safe_load(get(SEC_YML)):
+    for e in load_entries(get(SEC_YML), "sec-deadlines"):
         tags = e.get("tags", [])
         if "CONF" not in tags:
             continue
@@ -165,7 +194,7 @@ def ai_confs():
     for f in json.loads(get(AI_DIR)):
         if not f["name"].endswith(".yml"):
             continue
-        for e in yaml.safe_load(get(f["download_url"])) or []:
+        for e in load_entries(get(f["download_url"]), f["name"]):
             core = re.search(r"CORE:\s*(A\*|[ABC])(?!\w)", str(e.get("rankings", "")))
             dls = []
             for d in e.get("deadlines") or []:
@@ -225,10 +254,7 @@ def first_listed(src):
                 continue
             if not line.endswith(".yml"):
                 continue
-            try:
-                entries = yaml.safe_load(subprocess.run(git + ["show", f"{commit}:{line}"], capture_output=True, text=True).stdout)
-            except yaml.YAMLError:
-                continue
+            entries = load_entries(subprocess.run(git + ["show", f"{commit}:{line}"], capture_output=True, text=True).stdout)
             for e in entries if isinstance(entries, list) else []:
                 if isinstance(e, dict) and e.get(key):
                     first[(e[key], e.get("year"))] = date.fromisoformat(day)
